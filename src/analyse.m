@@ -20,9 +20,8 @@
 % license  : GNU General Public License v3.0
 
 
-function  [X,DGN] = analyse(X,DGN)
+function  [X,DGN] = analyse(X,DGN,Xs,scale)
 
-X  =  X./(sum(X,2)+1e-32);  % normalise data to unit sum
 
 % store variable-wise descriptive statistics for sum-normalised data
 DGN.minX  = min(X);
@@ -32,7 +31,7 @@ DGN.mednX = median(X);
 DGN.stdvX = std(X);
 
 % test projection into principal component space for p = 2:n components
-[PC_C, PC_A, PC_V] = pca(X,'Algorithm','svd','Centered','on','VariableWeights','variance');
+[PC_C, PC_A, PC_V] = pca(Xs,'Algorithm','svd');
 DGN.PC = PC_C.';
 DGN.PA = PC_A;
 DGN.PV = PC_V;
@@ -40,11 +39,23 @@ DGN.CV = cumsum(PC_V(1:end-1)./sum(PC_V(1:end-1)));
 fp     = zeros(DGN.n-1,1);
 for p  = 2:DGN.n
     Ap = DGN.PA(:,1:p-1);
-    Xp = Ap*DGN.PC(1:p-1,:) + mean(X);
+    
+    switch scale
+        case 'MSD'
+        %Xp = Ap*DGN.PC(1:p-1,:) .* std(X,2) + mean(X,2);
+        Xp = (Ap * DGN.PC(1:p-1,:) + mean(Xs,1)) .* std(X,0,2) + mean(X,2);
+        case 'CLR'
+        %Xp = exp(Ap * DGN.PC(1:p-1,:) + log(geomean(X,2)));
+        Xp = exp(Ap * DGN.PC(1:p-1,:) + mean(Xs,1)+ log(geomean(X,2))); 
+    end
+
     DGN.CD(:,p-1) = 1 - std(Xp-X).^2./std(X).^2;  % get correlation coefficients of data fit
-end  % end for
+    end  % end for
 
 DGN.CS = (DGN.CV + mean(DGN.CD).')/2;
 
 
+
 end  % end function
+
+

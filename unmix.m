@@ -164,6 +164,7 @@ end
 if ~exist('PRJCT','var'); filesplt = split(file,'.'); PRJCT = filesplt{1}; end
 X0 = X;  % store original, unprocessed data
 
+
 % store number of samples and variables in diagnostics structure
 [m,n]  = size(X);
 DGN.m  = m; DGN.n = n; DGN.p = n-1;
@@ -171,6 +172,36 @@ DGN.Ii = (1:m).';
 DGN.Ir = [];
 DGN.fn = 1;
 
+%% --- apply normalization / CLR ---
+
+dft_norm = 'MSD';
+
+scale = input(['->  Select data normalisation method: \n' ...
+    '    Mean-Std normalisation: MSD  \n' ...
+    '    Centred Log-Ratio transform: CLR \n'],'s');
+
+if isempty(scale)
+    scale = dft_norm;
+end
+
+scale = upper(scale);
+X(X <= 0) = eps;
+
+
+switch scale
+
+    case 'MSD'
+        fprintf('Applying Mean-Standard Deviation normalisation')
+      
+        Xs = (X-mean(X,2))./std(X,0,2);  % unit-sum 
+
+    case 'CLR'
+        fprintf('Applying Centred Log-Ratio (CLR) transform ')
+        Xs = log(X ./ geomean(X,2));    % CLR / log-ratio spacE
+    otherwise
+        error('Unknown normalisation method selected. Use MSD or CLR.')
+end
+ 
 % plot unprocessed data
 if exist('Ft','var')  % if true EM known
     DGN.fh(DGN.fn) = visualise(DGN.fn,{X,Xt,Ft},{'true data','noisy data','true EMs'},'Unprocessed Data',DGN,VNAMES,vstype); DGN.fn = DGN.fn+1; 
@@ -186,11 +217,12 @@ end
 
 fprintf(1,'\n*****  ANALYSE DATA \n\n')
 
-[X,DGN]     = analyse(X,DGN);       % perform principal component analysis
+
+[X,DGN]     = analyse(X,DGN,Xs,scale);       % perform principal component analysis
 
 fprintf(1,'\n*****  REDUCE DATA DIMENSIONS \n\n')
 
-[Xp,Fp,Ap,DGN] = reduce(X,DGN,VNAMES); % reduce data dimensionality
+[Xp,Fp,Ap,DGN] = reduce(X,DGN,VNAMES,Xs,scale); % reduce data dimensionality
 
 PCNAMES     = cell(1,DGN.p); for i=1:DGN.p; PCNAMES(i) = {['PC ',int2str(i)]}; end % create labels for principal components
 
@@ -219,7 +251,7 @@ if isempty(em); em = dft; end
 if em
     % find internal EMs that span maximum inclusive volume in RPC space
     % based on VCA algorithm by [REF]
-    [FInt,FIntp,AInt,DGN] = maximise(Ap,DGN);
+    [FInt,FIntp,AInt,DGN] = maximise(X,Ap,DGN,Xs,scale);
     
     DGN.fh(DGN.fn) = visualise(DGN.fn,{Ap(DGN.Ii,:),FIntp},{'proj. data','initial EMs'},['Fitted data with ',num2str(DGN.p),' internal EMs;'],DGN,PCNAMES); DGN.fn = DGN.fn+1;
     DGN.FInt = FInt;
@@ -236,18 +268,17 @@ fprintf(1,'\n*****  FIND EXTERNAL END-MEMBERS \n\n')
 if em
     % find external EMs that span minimum exclusive volume in RPC space
     % based on the MINVEST algorithm by [REF]
-    [FExt,FExtp,AExt,DGN] = minimise(Ap,FInt,DGN);
+    [FExt,FExtp,AExt,DGN] = minimise(X,Ap,FIntp,DGN,Xs,scale);
     
     DGN.fh(DGN.fn) = visualise(DGN.fn,{Ap(DGN.Ii,:),FExtp},{'proj. data','initial EMs'},['Fitted data with ',num2str(DGN.p),' external EMs;'],DGN,PCNAMES); DGN.fn = DGN.fn+1;
     DGN.FExt = FExt;
 end
 
 
-%% *****  EXAMINE RESULTS  ************************************************
-
-fprintf(1,'\n*****  EXAMINE OUTPUT \n\n')
+%% *****  EXAMINE RESULTS  **********************************************fprintf(1,'\n*****  EXAMINE OUTPUT \n\n')
 
 % report final data fit and EM compositions
+
 if exist('Ft','var')  % if true EM known
     if em; DGN.fh(DGN.fn) = visualise(DGN.fn,{X,Xp,FInt,Ft},{'orig. data','proj. data','internal EMs','true EMs'},['Fitted model with ',num2str(DGN.p),' internal EMs;'],DGN,VNAMES);  DGN.fn = DGN.fn+1; end
     if em; DGN.fh(DGN.fn) = visualise(DGN.fn,{X,Xp,FExt,Ft},{'orig. data','proj. data','external EMs','true EMs'},['Fitted model with ',num2str(DGN.p),' external EMs;'],DGN,VNAMES);  DGN.fn = DGN.fn+1; end
@@ -267,6 +298,7 @@ end
 fprintf(1,'\n*****  ANALYSE CLUSTERING \n\n')
 
 dft = 0;
+
 clu = input('\n->  Do you wish to perform clustering analysis? yes=1, no=0 (dft) \n');
 if isempty(clu); clu = dft; end
 
@@ -285,6 +317,7 @@ if clu
             Ac = Ap;
             [Ic,Fcc,DGN] = clustering(Ac,DGN);
             FCls = Fcc*DGN.PC(1:DGN.p-1,:) + DGN.meanX;
+            % CLR back-transform
         case 'iEM'
             if em
                 Ac = AInt;

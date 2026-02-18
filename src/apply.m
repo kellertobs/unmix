@@ -78,6 +78,7 @@ Xa = Xa./sum(Xa,2);
 
 % predict PC coordinates by least-squares
 Aap = (Xa - DGN.meanX)/DGN.PC(1:DGN.p-1,:);
+% CLR switch
 Xap = Aap*DGN.PC(1:DGN.p-1,:) + DGN.meanX;
 
 % predict EM abundances by least-squares

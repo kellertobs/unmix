@@ -24,7 +24,7 @@
 % license  : GNU General Public License v3.0
 
 
-function  [Xp,Fp,Ap,DGN] = reduce(X,DGN,VNAMES)
+function  [Xp,Fp,Ap,DGN] = reduce(X,DGN,VNAMES,Xs,scale)
 
 % set tolerances for EM selections
 dft = [0.9,2.0];
@@ -45,14 +45,26 @@ while repeat
     if p==1
         Fp = zeros(size(X(1,:)));
         Ap = ones(size(X(:,1)));
-        Xp = Ap*Fp + mean(X);
+         switch scale
+            case 'MSD'
+         Xp = ((Ap*Fp) + mean(Xs,1)) .* std(X,0,2) + mean(X,2);
+            case 'CLR'
+         Xp = exp((Ap*Fp + mean(Xs,1)) + log(geomean(X,2)));   % reconstruct in log-ratio space
+         end
     else
         % truncate to p-1 principal components
         Fp = DGN.PC(1:DGN.p-1,:);
         Ap = DGN.PA(:,1:DGN.p-1);
-        Xp = Ap*Fp + mean(X);
+        switch scale
+            case 'MSD'
+         Xp = ((Ap*Fp) + mean(Xs,1)) .* std(X,0,2) + mean(X,2);
+            case 'CLR'
+         Xp = exp((Ap*Fp + mean(Xs,1)) + log(geomean(X,2)));   % reconstruct in log-ratio space
+        end
     end
-
+   
+      
+ 
     % remove outlier points with bad fit to p-EM model
     ir         = find(any(abs(Xp-X)./std(Xp) > ORtol,2));
     DGN.Ir     = ir;

@@ -22,7 +22,7 @@
 % license  : GNU General Public License v3.0
 
 
-function [F,Fp,A,DGN] = minimise(A,F,DGN)
+function [F,Fp,A,DGN] = minimise(X,Ap,Fp,DGN,Xs,scale)
 
 p = DGN.p;  % #end-members
 
@@ -35,14 +35,19 @@ if isempty(tol); tol = dft; end
 Atol   = tol(1);
 Ftol   = tol(2);
 
-Fp     = (F - DGN.meanX)/DGN.PC(1:p-1,:);
-
 opts   = optimoptions('fmincon','Display','iter');
-[Fp,~] = fmincon(@(Fp)log(smplxvol(Fp)),Fp,[],[],[],[],[],[],@(Fp)nonneg(Fp,A(DGN.Ii,:),Atol,Ftol,DGN),opts);
+[Fp,~] = fmincon(@(Fp)log(smplxvol(Fp)),Fp,[],[],[],[],[],[],@(Fp)nonneg(Fp,Ap(DGN.Ii,:),Atol,Ftol,DGN),opts);
 
-F  = Fp*DGN.PC(1:p-1,:) + DGN.meanX;  % get min-vol. external EMs in FMC space
+switch scale
+    case 'MSD'
+    F = Fp * DGN.PC(1:p-1,:) + mean(Xs,1);  % get min-vol. external EMs in FMC space
+    case 'CLR'
+    F = exp(Fp * DGN.PC(1:p-1,:) + mean(Xs,1));
+    F = F ./ sum(F, 2);
+end 
 
-A  = [A,ones(size(A,1),1)]/[Fp,ones(size(Fp,1),1)];  % get mixing abundances in FMC space
+
+A  = [Ap,ones(size(Ap,1),1)]/[Fp,ones(size(Fp,1),1)];  % get mixing abundances in FMC space
 
 DGN.minV = smplxvol(Fp);  % get minimised data-exclusive simplex volume
 
