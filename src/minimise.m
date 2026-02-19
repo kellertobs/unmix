@@ -22,7 +22,7 @@
 % license  : GNU General Public License v3.0
 
 
-function [F,Fp,A,DGN] = minimise(X,Ap,Fp,DGN,Xs,scale)
+function [F,Fp,A,DGN] = minimise(X,Xs,Ap,Fp,DGN)
 
 p = DGN.p;  % #end-members
 
@@ -35,16 +35,31 @@ if isempty(tol); tol = dft; end
 Atol   = tol(1);
 Ftol   = tol(2);
 
+%Fp     = (Fp - DGN.meanX)/DGN.PC(1:p-1,:);
+
 opts   = optimoptions('fmincon','Display','iter');
 [Fp,~] = fmincon(@(Fp)log(smplxvol(Fp)),Fp,[],[],[],[],[],[],@(Fp)nonneg(Fp,Ap(DGN.Ii,:),Atol,Ftol,DGN),opts);
 
-switch scale
+switch DGN.scale
     case 'MSD'
-    F = Fp * DGN.PC(1:p-1,:) + mean(Xs,1);  % get min-vol. external EMs in FMC space
+        F_norm = Fp * DGN.PC(1:p-1,:) + DGN.mu_Xs;
+        F = F_norm .* mean(DGN.msd.rstd) + mean(DGN.msd.rmean);
+        F = max(F, 1e-10);
+        F = F ./ sum(F, 2);
+
     case 'CLR'
-    F = exp(Fp * DGN.PC(1:p-1,:) + mean(Xs,1));
-    F = F ./ sum(F, 2);
-end 
+        F = exp(Fp * DGN.PC(1:p-1,:) + DGN.mu_Xs);
+        F = max(F, 1e-10);
+        F = F ./ sum(F, 2);
+end
+
+% switch DGN.scale
+%     case 'MSD'
+%     F = Fp * DGN.PC(1:p-1,:) + mean(Xs,1).* DGN.stdvX + DGN.meanX;  % get min-vol. external EMs in FMC space
+%     case 'CLR'
+%     F = exp(Fp * DGN.PC(1:p-1,:) + mean(Xs,1));
+%     F = F ./ sum(F, 2);
+% end 
 
 
 A  = [Ap,ones(size(Ap,1),1)]/[Fp,ones(size(Fp,1),1)];  % get mixing abundances in FMC space

@@ -21,7 +21,7 @@
 % license  : GNU General Public License v3.0
 
 
-function [F,Fp,A,DGN] = maximise(X,Ap,DGN,Xs,scale)
+function [F,Fp,A,DGN] = maximise(X,Xs,Ap,DGN)
 
 p = DGN.p;
 
@@ -55,13 +55,29 @@ end
 
 Fp = Ap(maxi,:);  % extract max-vol. internal EMs in RPC space
 
-switch scale
+switch DGN.scale
     case 'MSD'
-        F = Fp * DGN.PC(1:p-1,:) + mean(Xs,1);
+        F_norm = Fp * DGN.PC(1:p-1,:) + DGN.mu_Xs;
+        % Global approximation for end-members (no per-row stats)
+        F = F_norm .* mean(DGN.msd.rstd) + mean(DGN.msd.rmean);
+        F = max(F, 1e-10);
+        F = F ./ sum(F, 2);
+
     case 'CLR'
-        F = exp(Fp * DGN.PC(1:p-1,:) + mean(Xs,1));
+        F = exp(Fp * DGN.PC(1:p-1,:) + DGN.mu_Xs);
+        F = max(F, 1e-10);
         F = F ./ sum(F, 2);
 end
+
+
+% % switch DGN.scale
+%     case 'MSD'
+%         F = Fp * DGN.PC(1:p-1,:)+ mean(Xs,1);
+%         F = F ./ sum(F, 2);
+%     case 'CLR'
+%         F = exp(Fp * DGN.PC(1:p-1,:) + mean(Xs,1));
+%         F = F ./ sum(F, 2);
+% end
 
 A  = [Ap,ones(size(Ap,1),1)]/[Fp,ones(size(Fp,1),1)];  % get mixing abundances in FMC space
 

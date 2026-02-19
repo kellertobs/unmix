@@ -172,7 +172,7 @@ DGN.Ii = (1:m).';
 DGN.Ir = [];
 DGN.fn = 1;
 
-%% --- apply normalization / CLR ---
+%% ***** APPLY NORMALISATION + store in DGN ******************************************
 
 dft_norm = 'MSD';
 
@@ -181,7 +181,7 @@ scale = input(['->  Select data normalisation method: \n' ...
     '    Centred Log-Ratio transform: CLR \n'],'s');
 
 if isempty(scale)
-    scale = dft_norm;
+   scale = dft_norm;
 end
 
 scale = upper(scale);
@@ -189,18 +189,27 @@ X(X <= 0) = eps;
 
 
 switch scale
-
     case 'MSD'
         fprintf('Applying Mean-Standard Deviation normalisation')
-      
-        Xs = (X-mean(X,2))./std(X,0,2);  % unit-sum 
+         % save the row mean and rho std to the DGN stucutre
+        DGN.msd = struct('rmean', mean(X, 2),'rstd',  std(X, 0, 2));
+        % normalise the data by taking the 
+        Xs = (X - DGN.msd.rmean) ./ DGN.msd.rstd; 
+        %Xs = (X-mean(X,2))./std(X,0,2);  
 
     case 'CLR'
         fprintf('Applying Centred Log-Ratio (CLR) transform ')
-        Xs = log(X ./ geomean(X,2));    % CLR / log-ratio spacE
+        % save the geometric mean and the natural log to the DGN data scturcute
+        DGN.clr = struct('g',geomean(X, 2),'logg', log(geomean(X, 2))); 
+        % Apply the CLR Centered log ratio to the X data (
+        Xs = log(X ./ DGN.clr.g);
+        
     otherwise
         error('Unknown normalisation method selected. Use MSD or CLR.')
 end
+
+DGN.scale = scale;
+DGN.mu_Xs = mean(Xs, 1);                          % 1×d column means of Xs
  
 % plot unprocessed data
 if exist('Ft','var')  % if true EM known
@@ -218,11 +227,11 @@ end
 fprintf(1,'\n*****  ANALYSE DATA \n\n')
 
 
-[X,DGN]     = analyse(X,DGN,Xs,scale);       % perform principal component analysis
+[X,DGN]     = analyse(X,Xs,DGN);       % perform principal component analysis
 
 fprintf(1,'\n*****  REDUCE DATA DIMENSIONS \n\n')
 
-[Xp,Fp,Ap,DGN] = reduce(X,DGN,VNAMES,Xs,scale); % reduce data dimensionality
+[Xp,Fp,Ap,DGN] = reduce(X,Xs,DGN,VNAMES); % reduce data dimensionality
 
 PCNAMES     = cell(1,DGN.p); for i=1:DGN.p; PCNAMES(i) = {['PC ',int2str(i)]}; end % create labels for principal components
 
@@ -251,7 +260,7 @@ if isempty(em); em = dft; end
 if em
     % find internal EMs that span maximum inclusive volume in RPC space
     % based on VCA algorithm by [REF]
-    [FInt,FIntp,AInt,DGN] = maximise(X,Ap,DGN,Xs,scale);
+    [FInt,FIntp,AInt,DGN] = maximise(X,Xs,Ap,DGN);
     
     DGN.fh(DGN.fn) = visualise(DGN.fn,{Ap(DGN.Ii,:),FIntp},{'proj. data','initial EMs'},['Fitted data with ',num2str(DGN.p),' internal EMs;'],DGN,PCNAMES); DGN.fn = DGN.fn+1;
     DGN.FInt = FInt;
@@ -268,7 +277,7 @@ fprintf(1,'\n*****  FIND EXTERNAL END-MEMBERS \n\n')
 if em
     % find external EMs that span minimum exclusive volume in RPC space
     % based on the MINVEST algorithm by [REF]
-    [FExt,FExtp,AExt,DGN] = minimise(X,Ap,FIntp,DGN,Xs,scale);
+    [FExt,FExtp,AExt,DGN] = minimise(X,Xs,Ap,FIntp,DGN);
     
     DGN.fh(DGN.fn) = visualise(DGN.fn,{Ap(DGN.Ii,:),FExtp},{'proj. data','initial EMs'},['Fitted data with ',num2str(DGN.p),' external EMs;'],DGN,PCNAMES); DGN.fn = DGN.fn+1;
     DGN.FExt = FExt;

@@ -1,6 +1,6 @@
 % analyse:  unmix subroutine to analyse data for principal component decomposition
 %
-%   [X,DGN] = analyse(X,DGN)
+%   [X,DGN] = analyse(X,Xs,DGN)
 %
 %   The routine performs principal component analysis (PCA) to prepare reduction 
 %   dimensionality. The PCA employs singular value decomposition on data
@@ -20,7 +20,7 @@
 % license  : GNU General Public License v3.0
 
 
-function  [X,DGN] = analyse(X,DGN,Xs,scale)
+function  [X,DGN] = analyse(X,Xs,DGN)
 
 
 % store variable-wise descriptive statistics for sum-normalised data
@@ -37,17 +37,20 @@ DGN.PA = PC_A;
 DGN.PV = PC_V;
 DGN.CV = cumsum(PC_V(1:end-1)./sum(PC_V(1:end-1)));
 fp     = zeros(DGN.n-1,1);
+
 for p  = 2:DGN.n
     Ap = DGN.PA(:,1:p-1);
     
-    switch scale
+    switch DGN.scale
         case 'MSD'
-        %Xp = Ap*DGN.PC(1:p-1,:) .* std(X,2) + mean(X,2);
-        Xp = (Ap * DGN.PC(1:p-1,:) + mean(Xs,1)) .* std(X,0,2) + mean(X,2);
+        %Xp = Ap*DGN.PC(1:p-1,:) .* DGN.msd.rstd + DGN.msd.rmean;
+        Xp = (Ap * DGN.PC(1:p-1,:) + DGN.mu_Xs) .* DGN.msd.rstd + DGN.msd.rmean;
         case 'CLR'
-        %Xp = exp(Ap * DGN.PC(1:p-1,:) + log(geomean(X,2)));
-        Xp = exp(Ap * DGN.PC(1:p-1,:) + mean(Xs,1)+ log(geomean(X,2))); 
+        %Xp = exp(Ap * DGN.PC(1:p-1,:) + DGN.clr.logg);
+        Xp = exp(Ap * DGN.PC(1:p-1,:) + DGN.mu_Xs + DGN.clr.logg); 
+       
     end
+
 
     DGN.CD(:,p-1) = 1 - std(Xp-X).^2./std(X).^2;  % get correlation coefficients of data fit
     end  % end for
