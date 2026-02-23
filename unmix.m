@@ -175,10 +175,10 @@ DGN.fn = 1;
 %% ***** APPLY NORMALISATION + store in DGN ******************************************
 
 dft_norm = 'MSD';
-
-scale = input(['->  Select data normalisation method: \n' ...
-    '    Mean-Std normalisation: MSD  \n' ...
-    '    Centred Log-Ratio transform: CLR \n'],'s');
+scale = input(['-> Select data normalisation method: \n' ...
+' Mean-Std normalisation: MSD \n' ...
+' Centred Log-Ratio transform: CLR \n' ...
+' Original methode: OG \n'],'s');
 
 if isempty(scale)
    scale = dft_norm;
@@ -187,31 +187,30 @@ end
 scale = upper(scale);
 X(X <= 0) = eps;
 
-
 switch scale
-    case 'MSD'
+    case 'MSD' % Mean standard deviation
         fprintf('Applying Mean-Standard Deviation normalisation')
-         % save the row mean and rho std to the DGN stucutre
-        DGN.msd = struct('rmean', mean(X, 2),'rstd',  std(X, 0, 2));
-        % normalise the data by taking the 
+        % save the row mean and rho std to the DGN stucutre
+        DGN.msd = struct('rmean', mean(X,2),'rstd',  std(X, 0, 2));
         Xs = (X - DGN.msd.rmean) ./ DGN.msd.rstd; 
-        %Xs = (X-mean(X,2))./std(X,0,2);  
-
-    case 'CLR'
+    case 'CLR' % Centred Log-Ratio
         fprintf('Applying Centred Log-Ratio (CLR) transform ')
         % save the geometric mean and the natural log to the DGN data scturcute
-        DGN.clr = struct('g',geomean(X, 2),'logg', log(geomean(X, 2))); 
-        % Apply the CLR Centered log ratio to the X data (
-        Xs = log(X ./ DGN.clr.g);
+        DGN.clr = struct('logg', log(geomean(X, 2))); 
+        % Apply the CLR Centred log ratio to the X data 
+        Xs = log(X ./ geomean(X, 2));
+    case 'CMV' % Centred Mean Variance
+        fprintf('original method normalisation');
+        Xs = X;  % no further scaling — PCA will handle variance weighting
         
     otherwise
-        error('Unknown normalisation method selected. Use MSD or CLR.')
+        error('Unknown normalisation method selected. Use MSD, CLR, or CMV')
 end
 
 DGN.scale = scale;
-DGN.mu_Xs = mean(Xs, 1);                          % 1×d column means of Xs
- 
-% plot unprocessed data
+DGN.mu_Xs = mean(Xs,1);   
+
+%% plot unprocessed data
 if exist('Ft','var')  % if true EM known
     DGN.fh(DGN.fn) = visualise(DGN.fn,{X,Xt,Ft},{'true data','noisy data','true EMs'},'Unprocessed Data',DGN,VNAMES,vstype); DGN.fn = DGN.fn+1; 
 else

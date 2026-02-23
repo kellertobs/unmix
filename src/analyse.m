@@ -31,7 +31,14 @@ DGN.mednX = median(X);
 DGN.stdvX = std(X);
 
 % test projection into principal component space for p = 2:n components
-[PC_C, PC_A, PC_V] = pca(Xs,'Algorithm','svd');
+if strcmp(DGN.scale, 'CMV')
+    % Tobys original, variance weighting
+    [PC_C, PC_A, PC_V] = pca(Xs, 'Algorithm','svd', 'Centered','on', 'VariableWeights','variance');
+else
+    % For MSD/CLR: no extra weighting (already normalised)
+    [PC_C, PC_A, PC_V] = pca(Xs, 'Algorithm','svd', 'Centered','on');
+end
+
 DGN.PC = PC_C.';
 DGN.PA = PC_A;
 DGN.PV = PC_V;
@@ -43,21 +50,17 @@ for p  = 2:DGN.n
     
     switch DGN.scale
         case 'MSD'
-        %Xp = Ap*DGN.PC(1:p-1,:) .* DGN.msd.rstd + DGN.msd.rmean;
         Xp = (Ap * DGN.PC(1:p-1,:) + DGN.mu_Xs) .* DGN.msd.rstd + DGN.msd.rmean;
         case 'CLR'
-        %Xp = exp(Ap * DGN.PC(1:p-1,:) + DGN.clr.logg);
-        Xp = exp(Ap * DGN.PC(1:p-1,:) + DGN.mu_Xs + DGN.clr.logg); 
-       
+        Xp = exp((Ap * DGN.PC(1:p-1,:)+ DGN.mu_Xs)  + DGN.clr.logg); 
+        case 'CMV'
+        Xp = Ap*DGN.PC(1:p-1,:) + mean(X); 
     end
 
-
     DGN.CD(:,p-1) = 1 - std(Xp-X).^2./std(X).^2;  % get correlation coefficients of data fit
-    end  % end for
+end  
 
 DGN.CS = (DGN.CV + mean(DGN.CD).')/2;
-
-
 
 end  % end function
 

@@ -57,17 +57,16 @@ Fp = Ap(maxi,:);  % extract max-vol. internal EMs in RPC space
 
 switch DGN.scale
     case 'MSD'
-        F_norm = Fp * DGN.PC(1:p-1,:) + DGN.mu_Xs;
-        % Global approximation for end-members (no per-row stats)
+        F_norm= Fp * DGN.PC(1:p-1,:) + DGN.mu_Xs;
         F = F_norm .* mean(DGN.msd.rstd) + mean(DGN.msd.rmean);
-        F = max(F, 1e-10);
         F = F ./ sum(F, 2);
-
     case 'CLR'
-        F = exp(Fp * DGN.PC(1:p-1,:) + DGN.mu_Xs);
-        F = max(F, 1e-10);
+        F = exp((Fp * DGN.PC(1:p-1,:)) + DGN.mu_Xs);
         F = F ./ sum(F, 2);
+    case 'CMV'
+        F  = Fp*DGN.PC(1:p-1,:) + DGN.meanX; 
 end
+
 
 
 % % switch DGN.scale

@@ -47,13 +47,13 @@ while repeat
         Ap = ones(size(X(:,1)));
          switch DGN.scale
             case 'MSD'
-         % Xp = (Ap*Fp) .* DGN.msd.rstd + DGN.msd.rmean;
-         Xp = ((Ap*Fp) + mean(Xs,1)) .* DGN.msd.rstd + DGN.msd.rmean;
+                Xp = ((Ap * Fp) + DGN.mu_Xs) .* DGN.msd.rstd + DGN.msd.rmean;
             case 'CLR'
-         % Xp = exp((Ap*Fp) + DGN.clr.logg); 
-         Xp = exp((Ap*Fp + mean(Xs,1)) + DGN.clr.logg);  % reconstruct in log-ratio space
-         end
-
+                Xp = exp(((Ap * Fp) + DGN.mu_Xs) + DGN.clr.logg);
+                Xp = Xp ./ sum(Xp, 2);
+            case 'CMV'
+                Xp = (Ap*Fp) + mean(X);
+        end
     else
         % truncate to p-1 principal components
         Fp = DGN.PC(1:DGN.p-1,:);
@@ -61,15 +61,15 @@ while repeat
 
         switch DGN.scale
             case 'MSD'
-                Xp = (Ap * Fp + DGN.mu_Xs) .* DGN.msd.rstd + DGN.msd.rmean;
-
+                Xp = ((Ap * Fp) + DGN.mu_Xs) .* DGN.msd.rstd + DGN.msd.rmean;
             case 'CLR'
-                Xp = exp(Ap * Fp + DGN.mu_Xs + DGN.clr.logg);
+                Xp = exp(((Ap * Fp) + DGN.mu_Xs) + DGN.clr.logg);
                 Xp = Xp ./ sum(Xp, 2);
+            case 'CMV'
+                Xp = (Ap*Fp) + mean(X);
         end
     end
    
- 
     % remove outlier points with bad fit to p-EM model
     ir         = find(any(abs(Xp-X)./std(Xp) > ORtol,2));
     DGN.Ir     = ir;
