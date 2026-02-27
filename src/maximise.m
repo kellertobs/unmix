@@ -29,7 +29,7 @@ p = DGN.p;
 At = [Ap(DGN.Ii,:),ones(length(DGN.Ii),1)].';
 
 maxV = 1e-16;  % initialise volume for maximisation
-for k=1:3*p  % perform VCA 3 x p times to ensure max-vol solution is found
+for k=1:10*p   % perform VCA 10 x p times to ensure max-vol solution is found
     
     ind    = zeros(1,p);
     B      = zeros(p,p);
@@ -56,32 +56,20 @@ end
 Fp = Ap(maxi,:);  % extract max-vol. internal EMs in RPC space
 
 switch DGN.scale
-    case 'MSD'
-        F_norm= Fp * DGN.PC(1:p-1,:) + DGN.mu_Xs;
-        F = F_norm .* mean(DGN.msd.rstd) + mean(DGN.msd.rmean);
-        F = F ./ sum(F, 2);
+    case 'ZSC'
+        F = Fp * DGN.PC(1:p-1,:) .* DGN.Xstd + DGN.Xmean;
     case 'CLR'
-        F = exp((Fp * DGN.PC(1:p-1,:)) + DGN.mu_Xs);
-        F = F ./ sum(F, 2);
+        F = Fp * DGN.PC(1:p-1,:) .* DGN.Xstd + DGN.Xmean;
+        F = exp(F);
     case 'CMV'
         F  = Fp*DGN.PC(1:p-1,:) + DGN.meanX; 
 end
-
-
-
-% % switch DGN.scale
-%     case 'MSD'
-%         F = Fp * DGN.PC(1:p-1,:)+ mean(Xs,1);
-%         F = F ./ sum(F, 2);
-%     case 'CLR'
-%         F = exp(Fp * DGN.PC(1:p-1,:) + mean(Xs,1));
-%         F = F ./ sum(F, 2);
-% end
+F = F ./ sum(F, 2);
 
 A  = [Ap,ones(size(Ap,1),1)]/[Fp,ones(size(Fp,1),1)];  % get mixing abundances in FMC space
 
-DGN.maxV = maxV; % get maximised data-inclusive simplex volume
-DGN.maxi = maxi; % get indices for mutually extreme samples
+DGN.maxV = smplxvol(Fp); % get maximised data-inclusive simplex volume
+DGN.maxi = maxi;         % get indices for mutually extreme samples
 
 end  % end function
 

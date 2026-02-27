@@ -38,19 +38,18 @@ Ftol   = tol(2);
 %Fp     = (Fp - DGN.meanX)/DGN.PC(1:p-1,:);
 
 opts   = optimoptions('fmincon','Display','iter');
-[Fp,~] = fmincon(@(Fp)log(smplxvol(Fp)),Fp,[],[],[],[],[],[],@(Fp)nonneg(Fp,Ap(DGN.Ii,:),Atol,Ftol,DGN),opts);
+Fp     = fmincon(@(Fp)log(smplxvol(Fp)),Fp,[],[],[],[],[],[],@(Fp)nonneg(Fp,Ap(DGN.Ii,:),Atol,Ftol,DGN),opts);
 
 switch DGN.scale
-    case 'MSD'
-        F_norm = Fp * DGN.PC(1:p-1,:) + DGN.mu_Xs;
-        F = F_norm .* mean(DGN.msd.rstd) + mean(DGN.msd.rmean);
-        F = F ./ sum(F, 2);
+    case 'ZSC'
+        F = Fp * DGN.PC(1:p-1,:) .* DGN.Xstd + DGN.Xmean;
     case 'CLR'
-        F = exp((Fp * DGN.PC(1:p-1,:)) + DGN.mu_Xs);
-        F = F ./ sum(F, 2);
+        F = Fp * DGN.PC(1:p-1,:) .* DGN.Xstd + DGN.Xmean;
+        F = exp(F);
     case 'CMV'
         F  = Fp*DGN.PC(1:p-1,:) + DGN.meanX; 
 end
+F = F ./ sum(F, 2);
 
 A  = [Ap,ones(size(Ap,1),1)]/[Fp,ones(size(Fp,1),1)];  % get mixing abundances in FMC space
 

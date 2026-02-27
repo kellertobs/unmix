@@ -35,30 +35,30 @@ if strcmp(DGN.scale, 'CMV')
     % Tobys original, variance weighting
     [PC_C, PC_A, PC_V] = pca(Xs, 'Algorithm','svd', 'Centered','on', 'VariableWeights','variance');
 else
-    % For MSD/CLR: no extra weighting (already normalised)
+    % For ZSC/CLR: no centering or weighting (already normalised)
     [PC_C, PC_A, PC_V] = pca(Xs, 'Algorithm','svd', 'Centered','on');
 end
 
 DGN.PC = PC_C.';
 DGN.PA = PC_A;
 DGN.PV = PC_V;
-DGN.CV = cumsum(PC_V(1:end-1)./sum(PC_V(1:end-1)));
-fp     = zeros(DGN.n-1,1);
+DGN.CV = cumsum(PC_V./sum(PC_V));
 
-for p  = 2:DGN.n
-    Ap = DGN.PA(:,1:p-1);
-    
+for p  = 2:DGN.n+1
+
     switch DGN.scale
-        case 'MSD'
-        Xp = (Ap * DGN.PC(1:p-1,:) + DGN.mu_Xs) .* DGN.msd.rstd + DGN.msd.rmean;
+        case 'ZSC'
+            Xp = (DGN.PA(:,1:p-1) * DGN.PC(1:p-1,:)) .* DGN.Xstd + DGN.Xmean;
         case 'CLR'
-        Xp = exp((Ap * DGN.PC(1:p-1,:)+ DGN.mu_Xs)  + DGN.clr.logg); 
+            Xp = (DGN.PA(:,1:p-1) * DGN.PC(1:p-1,:)) .* DGN.Xstd + DGN.Xmean;
+            Xp = exp(Xp);
         case 'CMV'
-        Xp = Ap*DGN.PC(1:p-1,:) + mean(X); 
+            Xp = DGN.PA(:,1:p-1)*DGN.PC(1:p-1,:) + mean(X);
     end
+    Xp = Xp./sum(Xp,2);
 
     DGN.CD(:,p-1) = 1 - std(Xp-X).^2./std(X).^2;  % get correlation coefficients of data fit
-end  
+end
 
 DGN.CS = (DGN.CV + mean(DGN.CD).')/2;
 

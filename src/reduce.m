@@ -45,31 +45,23 @@ while repeat
     if p==1
         Fp = zeros(size(X(1,:)));
         Ap = ones(size(X(:,1)));
-         switch DGN.scale
-            case 'MSD'
-                Xp = ((Ap * Fp) + DGN.mu_Xs) .* DGN.msd.rstd + DGN.msd.rmean;
-            case 'CLR'
-                Xp = exp(((Ap * Fp) + DGN.mu_Xs) + DGN.clr.logg);
-                Xp = Xp ./ sum(Xp, 2);
-            case 'CMV'
-                Xp = (Ap*Fp) + mean(X);
-        end
     else
         % truncate to p-1 principal components
         Fp = DGN.PC(1:DGN.p-1,:);
         Ap = DGN.PA(:,1:DGN.p-1);
-
-        switch DGN.scale
-            case 'MSD'
-                Xp = ((Ap * Fp) + DGN.mu_Xs) .* DGN.msd.rstd + DGN.msd.rmean;
-            case 'CLR'
-                Xp = exp(((Ap * Fp) + DGN.mu_Xs) + DGN.clr.logg);
-                Xp = Xp ./ sum(Xp, 2);
-            case 'CMV'
-                Xp = (Ap*Fp) + mean(X);
-        end
     end
    
+    switch DGN.scale
+        case 'ZSC'
+            Xp = (Ap * Fp) .* DGN.Xstd + DGN.Xmean;
+        case 'CLR'
+            Xp = (Ap * Fp) .* DGN.Xstd + DGN.Xmean;
+            Xp = exp(Xp);
+        case 'CMV'
+            Xp = (Ap*Fp) + mean(X);
+    end
+    Xp = Xp./sum(Xp,2);
+
     % remove outlier points with bad fit to p-EM model
     ir         = find(any(abs(Xp-X)./std(Xp) > ORtol,2));
     DGN.Ir     = ir;
@@ -90,18 +82,18 @@ while repeat
     FS = {'FontSize',14}; MS = {'MarkerSize',8}; LW = {'LineWidth',1.5};
     sgtitle(['Selected ',int2str(p),' endmembers for mixing model'],FS{:})
     subplot(1,3,1)
-    plot(2:DGN.n,DGN.CV,'k-',2:DGN.n,DGN.CV,'ko',MS{:},LW{:}); hold on; box on; axis tight;
+    plot(2:DGN.n+1,DGN.CV,'k-',2:DGN.n+1,DGN.CV,'ko',MS{:},LW{:}); hold on; box on; axis tight;
     plot(p,DGN.CV(p-1),'ro',MS{:},LW{:});
     set(gca,LW{:});
     title('data variance',FS{:})
     subplot(1,3,2)
-    plot(2:DGN.n,mean(DGN.CD),'k-',2:DGN.n,mean(DGN.CD),'ko',MS{:},LW{:}); hold on; box on; axis tight;
+    plot(2:DGN.n+1,mean(DGN.CD),'k-',2:DGN.n+1,mean(DGN.CD),'ko',MS{:},LW{:}); hold on; box on; axis tight;
     plot(p,mean(DGN.CD(:,p-1)),'ro',MS{:},LW{:});
     set(gca,LW{:});
     title('data fit',FS{:})
     subplot(1,3,3)
-    plot([2,DGN.n],[CStol,CStol],'b-',MS{:},LW{:}); hold on; box on; axis tight;
-    plot(2:DGN.n,DGN.CS,'k-',2:DGN.n,DGN.CS,'ko',MS{:},LW{:});
+    plot([2,DGN.n+1],[CStol,CStol],'b-',MS{:},LW{:}); hold on; box on; axis tight;
+    plot(2:DGN.n+1,DGN.CS,'k-',2:DGN.n+1,DGN.CS,'ko',MS{:},LW{:});
     plot(p,DGN.CS(p-1),'ro',MS{:},LW{:});
     set(gca,LW{:});
     title('selection',FS{:})

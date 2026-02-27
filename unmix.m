@@ -63,7 +63,7 @@
 
 %% *****  PREP WORKSPACE  *************************************************
 % close all;             % close figures
-clear DGN X Xp Ap FExt FInt FCls opts
+clear DGN X Xp Ap FExt FInt FCls opts DATA VNAMES SNAMES PRJCT
 warning('off','all');  % turn off warning
 addpath ./src ./data   % add paths to source code and data directories
 
@@ -164,6 +164,7 @@ end
 if ~exist('PRJCT','var'); filesplt = split(file,'.'); PRJCT = filesplt{1}; end
 X0 = X;  % store original, unprocessed data
 
+X  =  X./(sum(X,2)+1e-32);  % normalise data to unit sum
 
 % store number of samples and variables in diagnostics structure
 [m,n]  = size(X);
@@ -174,11 +175,11 @@ DGN.fn = 1;
 
 %% ***** APPLY NORMALISATION + store in DGN ******************************************
 
-dft_norm = 'MSD';
+dft_norm = 'ZSC';
 scale = input(['-> Select data normalisation method: \n' ...
-' Mean-Std normalisation: MSD \n' ...
+' Mean-Std normalisation: ZSC \n' ...
 ' Centred Log-Ratio transform: CLR \n' ...
-' Original methode: OG \n'],'s');
+' Original Method: CMV \n'],'s');
 
 if isempty(scale)
    scale = dft_norm;
@@ -188,27 +189,31 @@ scale = upper(scale);
 X(X <= 0) = eps;
 
 switch scale
-    case 'MSD' % Mean standard deviation
-        fprintf('Applying Mean-Standard Deviation normalisation')
-        % save the row mean and rho std to the DGN stucutre
-        DGN.msd = struct('rmean', mean(X,2),'rstd',  std(X, 0, 2));
-        Xs = (X - DGN.msd.rmean) ./ DGN.msd.rstd; 
+    case 'ZSC' % Mean standard deviation
+        fprintf('Applying Z-score (ZSC) normalisation\n')
+        % save the column mean and column std to the DGN stucutre
+        DGN.Xmean = mean(X,1); DGN.Xstd = std(X, 0, 1);
+        Xs = (X - DGN.Xmean) ./ DGN.Xstd; 
     case 'CLR' % Centred Log-Ratio
-        fprintf('Applying Centred Log-Ratio (CLR) transform ')
+        fprintf('Applying Centred Log-Ratio (CLR) transform\n')
         % save the geometric mean and the natural log to the DGN data scturcute
-        DGN.clr = struct('logg', log(geomean(X, 2))); 
-        % Apply the CLR Centred log ratio to the X data 
-        Xs = log(X ./ geomean(X, 2));
+        % DGN.Xgmean = geomean(X, 2); 
+        % Apply the centred log ratio to the X data 
+        % Xs = log(X ./ DGN.Xgmean);
+        % DGN.Xsmean = mean(Xs,1);
+        % Xs = Xs - DGN.Xsmean;
+        Xs = log(X);
+        DGN.Xmean = mean(Xs,1); DGN.Xstd = std(Xs, 0, 1);
+        Xs = (Xs - DGN.Xmean) ./ DGN.Xstd; 
     case 'CMV' % Centred Mean Variance
         fprintf('original method normalisation');
         Xs = X;  % no further scaling — PCA will handle variance weighting
         
     otherwise
-        error('Unknown normalisation method selected. Use MSD, CLR, or CMV')
+        error('Unknown normalisation method selected. Use ZSC, CLR, or CMV')
 end
 
 DGN.scale = scale;
-DGN.mu_Xs = mean(Xs,1);   
 
 %% plot unprocessed data
 if exist('Ft','var')  % if true EM known
@@ -236,11 +241,11 @@ PCNAMES     = cell(1,DGN.p); for i=1:DGN.p; PCNAMES(i) = {['PC ',int2str(i)]}; e
 
 % plot reduced data
 if exist('Ft','var')  % if true EM known
-    DGN.fh(DGN.fn) = visualise(DGN.fn,{Xp,Xt,Ft},{'true data','reduced data','true EMs'},'Reduced Data',DGN,VNAMES,vstype); DGN.fn = DGN.fn+1; 
+    DGN.fh(DGN.fn) = visualise(DGN.fn,{X,Xp,Xt,Ft},{'orig. data','proj. data','true data','true EMs'},'Reduced Data',DGN,VNAMES,vstype); DGN.fn = DGN.fn+1; 
 else
-    DGN.fh(DGN.fn) = visualise(DGN.fn,{Xp},{'data'},'reduced Data',DGN,VNAMES,vstype); DGN.fn = DGN.fn+1; 
+    DGN.fh(DGN.fn) = visualise(DGN.fn,{X,Xp},{'orig. data','proj. data'},'Reduced Data',DGN,VNAMES,vstype); DGN.fn = DGN.fn+1; 
     if strcmp(vstype,'img')
-        DGN.fh(DGN.fn) = visualise(DGN.fn,{Xp},{'data'},'Reduced Data',DGN,VNAMES,'rgb'); DGN.fn = DGN.fn+1; 
+        DGN.fh(DGN.fn) = visualise(DGN.fn,{X,Xp},{'orig. data','proj. data'},'Reduced Data',DGN,VNAMES,'rgb'); DGN.fn = DGN.fn+1; 
     end
 end
 
