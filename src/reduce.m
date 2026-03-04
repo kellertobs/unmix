@@ -24,7 +24,7 @@
 % license  : GNU General Public License v3.0
 
 
-function  [Xp,Fp,Ap,DGN] = reduce(X,Xs,DGN,VNAMES)
+function  [Xp,Fp,Ap,DGN] = reduce(X,DGN,VNAMES)
 
 % set tolerances for EM selections
 dft = [0.9,2.0];
@@ -51,16 +51,26 @@ while repeat
         Ap = DGN.PA(:,1:DGN.p-1);
     end
    
-    switch DGN.scale
-        case 'ZSC'
-            Xp = (Ap * Fp) .* DGN.Xstd + DGN.Xmean;
-        case 'CLR'
-            Xp = (Ap * Fp) .* DGN.Xstd + DGN.Xmean;
-            Xp = exp(Xp);
-        case 'CMV'
-            Xp = (Ap*Fp) + mean(X);
+
+   % === Uniform back-transform (works for both weighting choices) ===
+        
+
+    % Back transform  
+
+    if strcmp(DGN.weight,'std')
+        Xp = (Ap * Fp).* DGN.Xstd + DGN.Xmean;
+    else
+        Xp = (Ap * Fp) + DGN.Xmean;
     end
-    Xp = Xp./sum(Xp,2);
+
+    % Log transform  
+
+    if strcmp(DGN.space,'log')
+        Xp = exp(Xp);
+    end
+
+    Xp = Xp ./ sum(Xp, 2);    
+
 
     % remove outlier points with bad fit to p-EM model
     ir         = find(any(abs(Xp-X)./std(Xp) > ORtol,2));

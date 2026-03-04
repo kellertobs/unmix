@@ -21,7 +21,7 @@
 % license  : GNU General Public License v3.0
 
 
-function [F,Fp,A,DGN] = maximise(X,Xs,Ap,DGN)
+function [F,Fp,A,DGN] = maximise(X,Ap,DGN)
 
 p = DGN.p;
 
@@ -55,16 +55,22 @@ end
 
 Fp = Ap(maxi,:);  % extract max-vol. internal EMs in RPC space
 
-switch DGN.scale
-    case 'ZSC'
-        F = Fp * DGN.PC(1:p-1,:) .* DGN.Xstd + DGN.Xmean;
-    case 'CLR'
-        F = Fp * DGN.PC(1:p-1,:) .* DGN.Xstd + DGN.Xmean;
-        F = exp(F);
-    case 'CMV'
-        F  = Fp*DGN.PC(1:p-1,:) + DGN.meanX; 
-end
-F = F ./ sum(F, 2);
+ % Back transform  
+
+ if strcmp(DGN.weight,'std')
+    F = Fp * DGN.PC(1:p-1,:).* DGN.Xstd + DGN.Xmean;
+ else
+    F = Fp * DGN.PC(1:p-1,:) + DGN.Xmean;
+ end
+
+ % Log transform  
+
+ if strcmp(DGN.space,'log')
+    F = exp(F);
+ end
+
+ F = F ./ sum(F, 2);  
+
 
 A  = [Ap,ones(size(Ap,1),1)]/[Fp,ones(size(Fp,1),1)];  % get mixing abundances in FMC space
 

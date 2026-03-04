@@ -1,6 +1,6 @@
 % analyse:  unmix subroutine to analyse data for principal component decomposition
 %
-%   [X,DGN] = analyse(X,Xs,DGN)
+%   [X,DGN] = analyse(X,DGN)
 %
 %   The routine performs principal component analysis (PCA) to prepare reduction 
 %   dimensionality. The PCA employs singular value decomposition on data
@@ -20,9 +20,7 @@
 % license  : GNU General Public License v3.0
 
 
-function  [X,DGN] = analyse(X,Xs,DGN)
-
-
+function  [X,DGN] = analyse(X,DGN)
 % store variable-wise descriptive statistics for sum-normalised data
 DGN.minX  = min(X);
 DGN.maxX  = max(X);
@@ -30,14 +28,33 @@ DGN.meanX = mean(X);
 DGN.mednX = median(X);
 DGN.stdvX = std(X);
 
-% test projection into principal component space for p = 2:n components
-if strcmp(DGN.scale, 'CMV')
-    % Tobys original, variance weighting
-    [PC_C, PC_A, PC_V] = pca(Xs, 'Algorithm','svd', 'Centered','on', 'VariableWeights','variance');
-else
-    % For ZSC/CLR: no centering or weighting (already normalised)
-    [PC_C, PC_A, PC_V] = pca(Xs, 'Algorithm','svd', 'Centered','on');
-end
+%% Apply chosen Normalisation 
+
+% Transform data: space choice
+
+ if strcmp(DGN.space, 'log')
+        fprintf(' → Log space (log(X))\n');
+        Xs = log(X);                    
+    else
+        fprintf(' → Linear space\n');
+        Xs = X;
+ end
+
+% Weighting / scaling choice
+
+    if strcmp(DGN.weight, 'std')
+        fprintf(' → Weighted by column standard deviation (VariableWeights=variance)\n');
+        DGN.Xmean = mean(Xs,1);
+        DGN.Xstd  = std(Xs,0,1);
+        Xs = (Xs - DGN.Xmean) ./ DGN.Xstd;
+        [PC_C, PC_A, PC_V] = pca(Xs,'Algorithm','svd','Centered','on','VariableWeights','variance');
+
+    else
+        fprintf(' → Constant weighting (no extra scaling)\n');
+        DGN.Xmean = mean(Xs,1);
+        [PC_C, PC_A, PC_V] = pca(Xs, 'Algorithm','svd', 'Centered','on');
+    end
+
 
 DGN.PC = PC_C.';
 DGN.PA = PC_A;
@@ -46,18 +63,24 @@ DGN.CV = cumsum(PC_V./sum(PC_V));
 
 for p  = 2:DGN.n+1
 
-    switch DGN.scale
-        case 'ZSC'
-            Xp = (DGN.PA(:,1:p-1) * DGN.PC(1:p-1,:)) .* DGN.Xstd + DGN.Xmean;
-        case 'CLR'
-            Xp = (DGN.PA(:,1:p-1) * DGN.PC(1:p-1,:)) .* DGN.Xstd + DGN.Xmean;
-            Xp = exp(Xp);
-        case 'CMV'
-            Xp = DGN.PA(:,1:p-1)*DGN.PC(1:p-1,:) + mean(X);
-    end
-    Xp = Xp./sum(Xp,2);
+    % Back transform  
 
-    DGN.CD(:,p-1) = 1 - std(Xp-X).^2./std(X).^2;  % get correlation coefficients of data fit
+    if strcmp(DGN.weight,'std')
+        Xp = (DGN.PA(:,1:p-1) * DGN.PC(1:p-1,:)).* DGN.Xstd + DGN.Xmean;
+    else
+        Xp = (DGN.PA(:,1:p-1) * DGN.PC(1:p-1,:))+ DGN.Xmean;
+    end
+
+    % Log transform  
+
+    if strcmp(DGN.space,'log')
+        Xp = exp(Xp);
+    end
+
+    Xp = Xp ./ sum(Xp, 2);                  
+
+    DGN.CD(:, p-1) = 1 - std(Xp - X).^2 ./ std(X).^2;
+    
 end
 
 DGN.CS = (DGN.CV + mean(DGN.CD).')/2;

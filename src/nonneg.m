@@ -26,16 +26,23 @@ Fp  = [F,ones(size(F,1),1)];
 Ap  = [A,ones(size(A,1),1)];
 A   = Ap/Fp;
 
-switch DGN.scale
-    case 'ZSC'
-        F = F * DGN.PC(1:DGN.p-1,:) .* DGN.Xstd + DGN.Xmean;
-    case 'CLR'
-        F = F * DGN.PC(1:DGN.p-1,:) .* DGN.Xstd + DGN.Xmean;
-        F = exp(F);
-    case 'CMV'
-        F  = Fp*DGN.PC(1:DGN.p-1,:) + DGN.meanX; 
-end
-F = F ./ sum(F, 2);
+
+ % Back transform  
+
+ if strcmp(DGN.weight,'std')
+    F = F * DGN.PC(1:DGN.p-1,:).* DGN.Xstd + DGN.Xmean;
+ else
+    F = F * DGN.PC(1:DGN.p-1,:) + DGN.Xmean;
+ end
+
+ % Log transform  
+
+ if strcmp(DGN.space,'log')
+    F = exp(F);
+ end
+
+ F = F ./ sum(F, 2);  
+
 
 c   = [-(A(:) + Atol); -(F(:) + Ftol)];
 ceq = [];

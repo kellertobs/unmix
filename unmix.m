@@ -1,3 +1,4 @@
+%% 
 % unmix:    A tool to interrogate geochemical whole rock analyses through 
 %           principal component analysis, clustering analysis and end-member 
 %           mixing model fitting.
@@ -63,7 +64,7 @@
 
 %% *****  PREP WORKSPACE  *************************************************
 % close all;             % close figures
-clear DGN X Xp Ap FExt FInt FCls opts DATA VNAMES SNAMES PRJCT
+clear DGN X Xp Ap FExt FInt FCls opts %DATA VNAMES SNAMES PRJCT
 warning('off','all');  % turn off warning
 addpath ./src ./data   % add paths to source code and data directories
 
@@ -175,50 +176,27 @@ DGN.fn = 1;
 
 %% ***** APPLY NORMALISATION + store in DGN ******************************************
 
-dft_norm = 'ZSC';
-scale = input(['-> Select data normalisation method: \n' ...
-' Mean-Std normalisation: ZSC \n' ...
-' Centred Log-Ratio transform: CLR \n' ...
-' Original Method: CMV \n'],'s');
+% Question 1 — space
+dft_space = 'linear'; %'log'
 
-if isempty(scale)
-   scale = dft_norm;
-end
+space = input(['->  What space would you like to process the data in? \n', ...
+              '    [linear] or [log]? (dft = linear): \n'],'s');
+if isempty(space); space = dft_space; end
+DGN.space = lower(space);
 
-scale = upper(scale);
-X(X <= 0) = eps;
+% Question 2 — weighting
+dft_weight = 'std'; %'constant'
+weight = input(['->  What weighting do you want to apply to the data? \n', ...
+              '    variable [std] or [constant]? (dft = std): \n'],'s');
+if isempty(weight); weight = dft_weight; end
+DGN.weight = lower(weight);
 
-switch scale
-    case 'ZSC' % Mean standard deviation
-        fprintf('Applying Z-score (ZSC) normalisation\n')
-        % save the column mean and column std to the DGN stucutre
-        DGN.Xmean = mean(X,1); DGN.Xstd = std(X, 0, 1);
-        Xs = (X - DGN.Xmean) ./ DGN.Xstd; 
-    case 'CLR' % Centred Log-Ratio
-        fprintf('Applying Centred Log-Ratio (CLR) transform\n')
-        % save the geometric mean and the natural log to the DGN data scturcute
-        % DGN.Xgmean = geomean(X, 2); 
-        % Apply the centred log ratio to the X data 
-        % Xs = log(X ./ DGN.Xgmean);
-        % DGN.Xsmean = mean(Xs,1);
-        % Xs = Xs - DGN.Xsmean;
-        Xs = log(X);
-        DGN.Xmean = mean(Xs,1); DGN.Xstd = std(Xs, 0, 1);
-        Xs = (Xs - DGN.Xmean) ./ DGN.Xstd; 
-    case 'CMV' % Centred Mean Variance
-        fprintf('original method normalisation');
-        Xs = X;  % no further scaling — PCA will handle variance weighting
-        
-    otherwise
-        error('Unknown normalisation method selected. Use ZSC, CLR, or CMV')
-end
-
-DGN.scale = scale;
 
 %% plot unprocessed data
 if exist('Ft','var')  % if true EM known
     DGN.fh(DGN.fn) = visualise(DGN.fn,{X,Xt,Ft},{'true data','noisy data','true EMs'},'Unprocessed Data',DGN,VNAMES,vstype); DGN.fn = DGN.fn+1; 
 else
+    
     DGN.fh(DGN.fn) = visualise(DGN.fn,{X},{'data'},'Unprocessed Data',DGN,VNAMES,vstype); DGN.fn = DGN.fn+1; 
     if strcmp(vstype,'img')
         DGN.fh(DGN.fn) = visualise(DGN.fn,{X},{'data'},'Unprocessed Data',DGN,VNAMES,'rgb'); DGN.fn = DGN.fn+1; 
@@ -231,11 +209,11 @@ end
 fprintf(1,'\n*****  ANALYSE DATA \n\n')
 
 
-[X,DGN]     = analyse(X,Xs,DGN);       % perform principal component analysis
+[X,DGN]     = analyse(X,DGN);       % perform principal component analysis
 
 fprintf(1,'\n*****  REDUCE DATA DIMENSIONS \n\n')
 
-[Xp,Fp,Ap,DGN] = reduce(X,Xs,DGN,VNAMES); % reduce data dimensionality
+[Xp,Fp,Ap,DGN] = reduce(X,DGN,VNAMES); % reduce data dimensionality
 
 PCNAMES     = cell(1,DGN.p); for i=1:DGN.p; PCNAMES(i) = {['PC ',int2str(i)]}; end % create labels for principal components
 
@@ -264,7 +242,7 @@ if isempty(em); em = dft; end
 if em
     % find internal EMs that span maximum inclusive volume in RPC space
     % based on VCA algorithm by [REF]
-    [FInt,FIntp,AInt,DGN] = maximise(X,Xs,Ap,DGN);
+    [FInt,FIntp,AInt,DGN] = maximise(X,Ap,DGN);
     
     DGN.fh(DGN.fn) = visualise(DGN.fn,{Ap(DGN.Ii,:),FIntp},{'proj. data','initial EMs'},['Fitted data with ',num2str(DGN.p),' internal EMs;'],DGN,PCNAMES); DGN.fn = DGN.fn+1;
     DGN.FInt = FInt;
@@ -281,7 +259,7 @@ fprintf(1,'\n*****  FIND EXTERNAL END-MEMBERS \n\n')
 if em
     % find external EMs that span minimum exclusive volume in RPC space
     % based on the MINVEST algorithm by [REF]
-    [FExt,FExtp,AExt,DGN] = minimise(X,Xs,Ap,FIntp,DGN);
+    [FExt,FExtp,AExt,DGN] = minimise(X,Ap,FIntp,DGN);
     
     DGN.fh(DGN.fn) = visualise(DGN.fn,{Ap(DGN.Ii,:),FExtp},{'proj. data','initial EMs'},['Fitted data with ',num2str(DGN.p),' external EMs;'],DGN,PCNAMES); DGN.fn = DGN.fn+1;
     DGN.FExt = FExt;
